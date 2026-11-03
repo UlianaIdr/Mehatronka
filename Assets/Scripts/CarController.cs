@@ -96,34 +96,36 @@ public class CarController : MonoBehaviour
 
         if (throttle > 0.01f)
         {
-            // Движение вперёд
-            forwardSpeed = Mathf.MoveTowards(
-                forwardSpeed,
-                maxForwardSpeed * throttle,
-                acceleration * dt
+            // Разгоняемся, но не превышаем максимальную скорость.
+            forwardSpeed = Mathf.Min(
+                forwardSpeed + acceleration * throttle * dt,
+                maxForwardSpeed
             );
         }
         else if (brake > 0.01f)
         {
-            // Если машина ещё едет вперёд, сначала замедляем её.
-            // После остановки начинаем движение назад.
-            float targetSpeed = forwardSpeed > 0f
-                ? 0f
-                : -maxReverseSpeed * brake;
-
-            float currentAcceleration = forwardSpeed > 0f
-                ? brakeAcceleration
-                : reverseAcceleration;
-
-            forwardSpeed = Mathf.MoveTowards(
-                forwardSpeed,
-                targetSpeed,
-                currentAcceleration * brake * dt
-            );
+            // При движении вперёд сначала тормозим.
+            if (forwardSpeed > 0.1f)
+            {
+                forwardSpeed = Mathf.MoveTowards(
+                    forwardSpeed,
+                    0f,
+                    brakeAcceleration * brake * dt
+                );
+            }
+            else
+            {
+                // После остановки можно двигаться назад.
+                forwardSpeed = Mathf.MoveTowards(
+                    forwardSpeed,
+                    -maxReverseSpeed * brake,
+                    reverseAcceleration * brake * dt
+                );
+            }
         }
         else
         {
-            // Постепенная потеря скорости без нажатия педалей
+            // Без газа машина постепенно замедляется.
             forwardSpeed = Mathf.MoveTowards(
                 forwardSpeed,
                 0f,
@@ -148,6 +150,15 @@ public class CarController : MonoBehaviour
         // Сохраняем вертикальное движение.
         newVelocity.y = velocity.y;
         rb.linearVelocity = newVelocity;
+
+        if (throttle > 0.01f)
+        {
+            Debug.Log(
+                $"Газ: {throttle:F2} | " +
+                $"Скорость: {rb.linearVelocity.magnitude:F2} м/с | " +
+                $"Скорость вперёд: {forwardSpeed:F2} м/с"
+            );
+        }
 
         // Поворот машины.
         float speedFactor =
