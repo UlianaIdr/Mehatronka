@@ -17,55 +17,84 @@ public class CarController : MonoBehaviour
     [SerializeField] private Transform rearLeftModel;
     [SerializeField] private Transform rearRightModel;
 
-    [Header("Скорость")]
+    [Header("Drive Settings - 4WD")]
     [SerializeField] private float maxForwardSpeed = 15f;
     [SerializeField] private float maxReverseSpeed = 4f;
+    [SerializeField] private float motorTorque = 400f;
+    [SerializeField] private float brakeTorque = 2500f;
+    [SerializeField] private float reverseTorque = 250f;
 
-    [Header("Разгон и замедление")]
-    [SerializeField] private float acceleration = 4f;
-    [SerializeField] private float brakeAcceleration = 10f;
-    [SerializeField] private float rollingResistance = 1.2f;
-    [SerializeField] private float reverseAcceleration = 2f;
+    [Header("Throttle Response")]
+    [SerializeField] private float throttleIncreaseRate = 3f;
+    [SerializeField] private float throttleReleaseRate = 5f;
 
-    [Header("Рулевое управление")]
-    [SerializeField] private float turnSpeed = 65f;
-    [SerializeField] private float lateralGrip = 8f;
-    [SerializeField] private float maxSteeringAngle = 30f;
+    [Header("Coasting and Engine Braking")]
+    [SerializeField] private float engineBrakingTorque = 120f;
+    [SerializeField] private float rollingResistanceTorque = 25f;
 
-    [Header("Визуальные колёса")]
-    [SerializeField] private float visualWheelRadius = 0.35f;
+    [Header("Steering")]
+    [SerializeField] private float maxSteeringAngle = 20f;
+    [SerializeField] private float steeringSpeed = 5f;
+    [SerializeField] private float highSpeedSteeringReduction = 0.5f;
 
-    [Header("Ввод")]
+    [Header("Anti-Roll Bar")]
+    [SerializeField] private float frontAntiRoll = 2500f;
+    [SerializeField] private float rearAntiRoll = 2500f;
+
+    [Header("Input")]
     [SerializeField] private InputControllerReader inputControllerReader;
-    [SerializeField] private bool useKeyboard = true;
+    [SerializeField] private bool useKeyboard = false;
+
+    [Header("Rigidbody")]
+    [SerializeField]
+    private Vector3 centerOfMass =
+        new Vector3(-1.987f, -0.5f, 1.35f);
+
+    [Header("Braking")]
+    [SerializeField] private float directionChangeSpeedThreshold = 0.5f;
+
+    [Header("Finish Braking")]
+    [SerializeField] private float finishBrakeTorque = 3500f;
 
     private Rigidbody rb;
 
     private float throttle;
+    private float currentThrottle;
     private float brake;
+    private float reverse;
     private float steering;
 
-    private float wheelRotationAngle;
+    private float currentSteeringAngle;
+
+    private bool finishBraking;
+    private bool finishBrakingComplete;
+    private float finishBrakingDuration = 2f;
+    private float finishBrakingElapsed;
+
+    public bool FinishBrakingComplete
+    {
+        get { return finishBrakingComplete; }
+    }
 
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
 
+        rb.mass = 1200f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
-        rb.constraints |= RigidbodyConstraints.FreezeRotationX;
-        rb.constraints |= RigidbodyConstraints.FreezeRotationZ;
-
-        // Отключаем физику WheelCollider,
-        // поскольку движение рассчитывается через Rigidbody.
-        SetWheelCollidersEnabled(false);
+        rb.centerOfMass = centerOfMass;
     }
 
     private void Update()
     {
+        // После финиша переключение управления запрещено.
+        if (finishBraking)
+            return;
+
         if (Input.GetKeyDown(KeyCode.F1))
         {
             useKeyboard = true;
-            Debug.Log("Управление переключено на клавиатуру");
+            Debug.Log("Управление: клавиатура");
         }
 
         if (Input.GetKeyDown(KeyCode.F2))
@@ -73,116 +102,130 @@ public class CarController : MonoBehaviour
             if (inputControllerReader == null)
             {
                 Debug.LogWarning("InputControllerReader не назначен!");
-                return;
             }
-
-            useKeyboard = false;
-            Debug.Log("Управление переключено на Logitech G29");
+            else
+            {
+                useKeyboard = false;
+                Debug.Log("Управление: Logitech G29");
+            }
         }
     }
 
     private void FixedUpdate()
     {
-        ReadInput();
-
-        if (rb.isKinematic)
+        if (frontLeftWheel == null ||
+            frontRightWheel == null ||
+            rearLeftWheel == null ||
+            rearRightWheel == null)
+        {
+            Debug.LogError("Не все WheelCollider назначены!");
             return;
-
-        float dt = Time.fixedDeltaTime;
-        Vector3 velocity = rb.linearVelocity;
-
-        float forwardSpeed =
-            Vector3.Dot(velocity, transform.forward);
-
-        if (throttle > 0.01f)
-        {
-            // Разгоняемся, но не превышаем максимальную скорость.
-            forwardSpeed = Mathf.Min(
-                forwardSpeed + acceleration * throttle * dt,
-                maxForwardSpeed
-            );
         }
-        else if (brake > 0.01f)
+
+        // Специальный режим остановки после финиша.
+        // В этом режиме ввод игрока вообще не считывается.
+        if (finishBraking)
         {
-            // При движении вперёд сначала тормозим.
-            if (forwardSpeed > 0.1f)
+            UpdateFinishBraking();
+
+            ApplyAntiRollBar();
+
+            if (finishBrakingComplete)
             {
-                forwardSpeed = Mathf.MoveTowards(
-                    forwardSpeed,
-                    0f,
-                    brakeAcceleration * brake * dt
-                );
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
             }
-            else
-            {
-                // После остановки можно двигаться назад.
-                forwardSpeed = Mathf.MoveTowards(
-                    forwardSpeed,
-                    -maxReverseSpeed * brake,
-                    reverseAcceleration * brake * dt
-                );
-            }
-        }
-        else
-        {
-            // Без газа машина постепенно замедляется.
-            forwardSpeed = Mathf.MoveTowards(
-                forwardSpeed,
-                0f,
-                rollingResistance * dt
-            );
+
+            UpdateWheelModels();
+            return;
         }
 
-        // Уменьшаем боковое скольжение.
-        float lateralSpeed =
-            Vector3.Dot(velocity, transform.right);
+        ReadInput();
+        UpdateThrottle();
 
-        lateralSpeed = Mathf.MoveTowards(
-            lateralSpeed,
-            0f,
-            lateralGrip * dt
+        float speed = Vector3.Dot(
+            rb.linearVelocity,
+            transform.forward
         );
 
-        Vector3 newVelocity =
-            transform.forward * forwardSpeed +
-            transform.right * lateralSpeed;
+        float absoluteSpeed = Mathf.Abs(speed);
 
-        // Сохраняем вертикальное движение.
-        newVelocity.y = velocity.y;
-        rb.linearVelocity = newVelocity;
+        UpdateSteering(absoluteSpeed);
+        UpdateDrive(speed);
 
-        if (throttle > 0.01f)
-        {
-            Debug.Log(
-                $"Газ: {throttle:F2} | " +
-                $"Скорость: {rb.linearVelocity.magnitude:F2} м/с | " +
-                $"Скорость вперёд: {forwardSpeed:F2} м/с"
-            );
-        }
-
-        // Поворот машины.
-        float speedFactor =
-            Mathf.Clamp01(Mathf.Abs(forwardSpeed) / 5f);
-
-        if (Mathf.Abs(forwardSpeed) > 0.2f)
-        {
-            float direction = Mathf.Sign(forwardSpeed);
-
-            float turn =
-                steering * turnSpeed * speedFactor * direction * dt;
-
-            rb.MoveRotation(
-                rb.rotation * Quaternion.Euler(0f, turn, 0f)
-            );
-        }
-
-        // Вращение визуальных колёс.
-        wheelRotationAngle +=
-            (forwardSpeed / Mathf.Max(visualWheelRadius, 0.01f))
-            * Mathf.Rad2Deg * dt;
-
-        UpdateWheelModels(forwardSpeed);
+        ApplyAntiRollBar();
+        UpdateWheelModels();
     }
+
+    // FINISH BRAKING
+
+    public void StartFinishBraking(float duration)
+    {
+        if (finishBraking)
+            return;
+
+        finishBraking = true;
+        finishBrakingComplete = false;
+
+        finishBrakingDuration = Mathf.Max(0.1f, duration);
+        finishBrakingElapsed = 0f;
+
+        // Сбрасываем ранее накопленные команды управления.
+        throttle = 0f;
+        currentThrottle = 0f;
+        brake = 0f;
+        reverse = 0f;
+        steering = 0f;
+
+        ApplyTorque(0f);
+
+        Debug.Log("CarController: начата принудительная остановка после финиша.");
+    }
+
+    private void UpdateFinishBraking()
+    {
+        finishBrakingElapsed += Time.fixedDeltaTime;
+
+        float progress = Mathf.Clamp01(
+            finishBrakingElapsed / finishBrakingDuration
+        );
+
+        // Плавно увеличиваем тормозное усилие.
+        float currentFinishBrake = Mathf.Lerp(
+            0f,
+            finishBrakeTorque,
+            progress
+        );
+
+        ApplyTorque(0f);
+        ApplyBrake(currentFinishBrake);
+
+        // Постепенно возвращаем передние колёса прямо.
+        currentSteeringAngle = Mathf.MoveTowards(
+            currentSteeringAngle,
+            0f,
+            steeringSpeed * maxSteeringAngle * Time.fixedDeltaTime
+        );
+
+        frontLeftWheel.steerAngle = currentSteeringAngle;
+        frontRightWheel.steerAngle = currentSteeringAngle;
+
+        // Через заданное время полностью останавливаем машину.
+        if (finishBrakingElapsed >= finishBrakingDuration)
+        {
+            finishBrakingComplete = true;
+
+            ApplyTorque(0f);
+            ApplyBrake(finishBrakeTorque);
+
+            rb.linearVelocity = Vector3.zero;
+            rb.angularVelocity = Vector3.zero;
+
+            Debug.Log("CarController: машина полностью остановлена.");
+        }
+    }
+
+    // INPUT
 
     private void ReadInput()
     {
@@ -191,105 +234,274 @@ public class CarController : MonoBehaviour
             steering = inputControllerReader.Steering;
             throttle = inputControllerReader.Throttle;
             brake = inputControllerReader.Brake;
+            reverse = inputControllerReader.Clutch;
         }
         else
         {
             steering = Input.GetAxis("Horizontal");
 
-            float vertical = Input.GetAxis("Vertical");
+            throttle = Mathf.Clamp01(
+                Input.GetAxis("Vertical")
+            );
 
-            throttle = Mathf.Clamp01(vertical);
-            brake = Mathf.Clamp01(-vertical);
+            brake = Mathf.Clamp01(
+                -Input.GetAxis("Vertical")
+            );
+
+            reverse = Input.GetKey(KeyCode.Q) ? 1f : 0f;
         }
 
         steering = Mathf.Clamp(steering, -1f, 1f);
         throttle = Mathf.Clamp01(throttle);
         brake = Mathf.Clamp01(brake);
+        reverse = Mathf.Clamp01(reverse);
     }
 
-    private void UpdateWheelModels(float forwardSpeed)
+    // SMOOTH THROTTLE
+
+    private void UpdateThrottle()
     {
-        UpdateWheelModel(
+        float targetThrottle = throttle;
+
+        if (brake > 0.01f || reverse > 0.01f)
+        {
+            targetThrottle = 0f;
+        }
+
+        float changeRate;
+
+        if (targetThrottle > currentThrottle)
+        {
+            changeRate = throttleIncreaseRate;
+        }
+        else
+        {
+            changeRate = throttleReleaseRate;
+        }
+
+        currentThrottle = Mathf.MoveTowards(
+            currentThrottle,
+            targetThrottle,
+            changeRate * Time.fixedDeltaTime
+        );
+    }
+
+    // STEERING
+
+    private void UpdateSteering(float speed)
+    {
+        float speedFactor = Mathf.InverseLerp(
+            0f,
+            maxForwardSpeed,
+            speed
+        );
+
+        float steeringFactor = Mathf.Lerp(
+            1f,
+            highSpeedSteeringReduction,
+            speedFactor
+        );
+
+        float targetAngle =
+            steering * maxSteeringAngle * steeringFactor;
+
+        currentSteeringAngle = Mathf.MoveTowards(
+            currentSteeringAngle,
+            targetAngle,
+            steeringSpeed * maxSteeringAngle * Time.fixedDeltaTime
+        );
+
+        frontLeftWheel.steerAngle = currentSteeringAngle;
+        frontRightWheel.steerAngle = currentSteeringAngle;
+    }
+
+    // DRIVE
+
+    private void UpdateDrive(float speed)
+    {
+        float torque = 0f;
+        float currentBrakeTorque = 0f;
+
+        float absoluteSpeed = Mathf.Abs(speed);
+
+        if (brake > 0.01f)
+        {
+            currentBrakeTorque = brakeTorque * brake;
+        }
+        else if (reverse > 0.01f)
+        {
+            if (speed > directionChangeSpeedThreshold)
+            {
+                currentBrakeTorque = brakeTorque * reverse;
+            }
+            else if (speed > -maxReverseSpeed)
+            {
+                torque = -reverseTorque * reverse;
+            }
+        }
+        else if (currentThrottle > 0.01f)
+        {
+            if (speed < -directionChangeSpeedThreshold)
+            {
+                currentBrakeTorque = brakeTorque * currentThrottle;
+            }
+            else if (speed < maxForwardSpeed)
+            {
+                torque = motorTorque * currentThrottle;
+            }
+        }
+        else
+        {
+            if (absoluteSpeed > 0.15f)
+            {
+                float speedFactor = Mathf.Clamp01(
+                    absoluteSpeed / maxForwardSpeed
+                );
+
+                float resistanceTorque =
+                    (engineBrakingTorque + rollingResistanceTorque)
+                    * speedFactor;
+
+                if (speed > 0f)
+                    torque = -resistanceTorque;
+                else
+                    torque = resistanceTorque;
+            }
+        }
+
+        ApplyTorque(torque);
+        ApplyBrake(currentBrakeTorque);
+    }
+
+    // 4WD MOTOR TORQUE
+
+    private void ApplyTorque(float torque)
+    {
+        frontLeftWheel.motorTorque = torque;
+        frontRightWheel.motorTorque = torque;
+
+        rearLeftWheel.motorTorque = torque;
+        rearRightWheel.motorTorque = torque;
+    }
+
+    // BRAKES
+
+    private void ApplyBrake(float torque)
+    {
+        frontLeftWheel.brakeTorque = torque;
+        frontRightWheel.brakeTorque = torque;
+
+        rearLeftWheel.brakeTorque = torque;
+        rearRightWheel.brakeTorque = torque;
+    }
+
+    // ANTI-ROLL BAR
+
+    private void ApplyAntiRollBar()
+    {
+        ApplyAntiRoll(
             frontLeftWheel,
-            frontLeftModel,
-            true,
-            forwardSpeed
-        );
-
-        UpdateWheelModel(
             frontRightWheel,
-            frontRightModel,
-            true,
-            forwardSpeed
+            frontAntiRoll
         );
 
-        UpdateWheelModel(
+        ApplyAntiRoll(
             rearLeftWheel,
-            rearLeftModel,
-            false,
-            forwardSpeed
-        );
-
-        UpdateWheelModel(
             rearRightWheel,
-            rearRightModel,
-            false,
-            forwardSpeed
+            rearAntiRoll
         );
+    }
+
+    private void ApplyAntiRoll(
+        WheelCollider leftWheel,
+        WheelCollider rightWheel,
+        float antiRollForce)
+    {
+        WheelHit hit;
+
+        float leftTravel = 1f;
+        float rightTravel = 1f;
+
+        bool leftGrounded = leftWheel.GetGroundHit(out hit);
+
+        if (leftGrounded)
+        {
+            leftTravel = GetSuspensionTravel(leftWheel, hit);
+        }
+
+        bool rightGrounded = rightWheel.GetGroundHit(out hit);
+
+        if (rightGrounded)
+        {
+            rightTravel = GetSuspensionTravel(rightWheel, hit);
+        }
+
+        float antiRoll =
+            (leftTravel - rightTravel) * antiRollForce;
+
+        if (leftGrounded)
+        {
+            rb.AddForceAtPosition(
+                leftWheel.transform.up * -antiRoll,
+                leftWheel.transform.position
+            );
+        }
+
+        if (rightGrounded)
+        {
+            rb.AddForceAtPosition(
+                rightWheel.transform.up * antiRoll,
+                rightWheel.transform.position
+            );
+        }
+    }
+
+    private float GetSuspensionTravel(
+        WheelCollider wheel,
+        WheelHit hit)
+    {
+        Vector3 localHitPoint =
+            wheel.transform.InverseTransformPoint(hit.point);
+
+        float suspensionDistance = wheel.suspensionDistance;
+
+        if (suspensionDistance <= 0.001f)
+            return 0f;
+
+        float travel =
+            (-localHitPoint.y - wheel.radius) /
+            suspensionDistance;
+
+        return Mathf.Clamp01(travel);
+    }
+
+    // WHEEL MODELS
+
+    private void UpdateWheelModels()
+    {
+        UpdateWheelModel(frontLeftWheel, frontLeftModel);
+        UpdateWheelModel(frontRightWheel, frontRightModel);
+
+        UpdateWheelModel(rearLeftWheel, rearLeftModel);
+        UpdateWheelModel(rearRightWheel, rearRightModel);
     }
 
     private void UpdateWheelModel(
-        WheelCollider wheel,
-        Transform model,
-        bool isFrontWheel,
-        float forwardSpeed)
+        WheelCollider wheelCollider,
+        Transform wheelModel)
     {
-        if (wheel == null || model == null)
+        if (wheelCollider == null || wheelModel == null)
             return;
 
-        // Положение колеса относительно автомобиля.
-        model.position = transform.TransformPoint(
-            wheel.transform.localPosition
+        Vector3 position;
+        Quaternion rotation;
+
+        wheelCollider.GetWorldPose(
+            out position,
+            out rotation
         );
 
-        // Передние колёса поворачиваются вместе с рулём.
-        float steerAngle = isFrontWheel
-            ? steering * maxSteeringAngle
-            : 0f;
-
-        // Поворот вокруг оси колеса.
-        // Предполагается, что локальная ось вращения модели — X.
-        float rotationSign = wheel.transform.localPosition.x < 0f
-            ? -1f
-            : 1f;
-
-        Quaternion steeringRotation = Quaternion.Euler(
-            0f,
-            steerAngle,
-            0f
-        );
-
-        Quaternion spinRotation = Quaternion.AngleAxis(
-            wheelRotationAngle * rotationSign,
-            Vector3.right
-        );
-
-        model.rotation =
-            transform.rotation * steeringRotation * spinRotation;
-    }
-
-    private void SetWheelCollidersEnabled(bool enabledState)
-    {
-        if (frontLeftWheel != null)
-            frontLeftWheel.enabled = enabledState;
-
-        if (frontRightWheel != null)
-            frontRightWheel.enabled = enabledState;
-
-        if (rearLeftWheel != null)
-            rearLeftWheel.enabled = enabledState;
-
-        if (rearRightWheel != null)
-            rearRightWheel.enabled = enabledState;
+        wheelModel.position = position;
+        wheelModel.rotation = rotation;
     }
 }
