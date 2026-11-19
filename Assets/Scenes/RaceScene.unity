@@ -29529,6 +29529,7 @@ MonoBehaviour:
   enableGhostMechanic: 0
   ghostRecorder: {fileID: 0}
   ghostPlayback: {fileID: 0}
+  finishBrakeDuration: 1
   mainMenuSceneName: MainMenu
   raceSceneName: RaceScene
   raceStarted: 0
@@ -39494,8 +39495,12 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 2a98f823557ab284492611b81aefc361, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  body: {fileID: 1684316826}
   vehicleTransform: {fileID: 1684316828}
-  rigidbody: {fileID: 1684316826}
+  smoothing: 0.05
+  impactHold: 0.12
+  showDebugLogs: 1
+  debugInterval: 1
 --- !u!114 &1684316830
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -39523,6 +39528,10 @@ MonoBehaviour:
   reverseTorque: 250
   throttleIncreaseRate: 3
   throttleReleaseRate: 5
+  throttleAxisName: Throttle4DOF
+  brakeAxisName: Brake4DOF
+  invertThrottle: 1
+  invertBrake: 1
   engineBrakingTorque: 600
   rollingResistanceTorque: 100
   maxSteeringAngle: 20
@@ -39530,10 +39539,13 @@ MonoBehaviour:
   highSpeedSteeringReduction: 0.5
   frontAntiRoll: 2500
   rearAntiRoll: 2500
-  inputControllerReader: {fileID: 11400000, guid: 8268bb9eff5a1954492cd4817fb37528, type: 2}
-  useKeyboard: 1
+  useKeyboard: 0
   centerOfMass: {x: -1.987, y: -0.5, z: 1.35}
   directionChangeSpeedThreshold: 0.5
+  finishBrakeTorque: 3500
+  debugThrottle: 0
+  debugBrake: 0
+  debugSteering: 0
 --- !u!114 &1684316831
 MonoBehaviour:
   m_ObjectHideFlags: 0
