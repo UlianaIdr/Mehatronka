@@ -1,8 +1,7 @@
 
 using UnityEngine;
-using LogitechG29.Sample.Input;
 
-[RequireComponent(typeof(Rigidbody))]
+[RequireComponent(typeof(Rigidbody), typeof(CarInputManager))]
 public class CarController : MonoBehaviour
 {
     [Header("Wheel Colliders")]
@@ -42,8 +41,7 @@ public class CarController : MonoBehaviour
     [SerializeField] private float rearAntiRoll = 2500f;
 
     [Header("Input")]
-    [SerializeField] private InputControllerReader inputControllerReader;
-    [SerializeField] private bool useKeyboard = false;
+    private CarInputManager inputManager;
 
     [Header("Rigidbody")]
     [SerializeField]
@@ -79,36 +77,11 @@ public class CarController : MonoBehaviour
     private void Awake()
     {
         rb = GetComponent<Rigidbody>();
+        inputManager = GetComponent<CarInputManager>();
 
         rb.mass = 1200f;
         rb.interpolation = RigidbodyInterpolation.Interpolate;
         rb.centerOfMass = centerOfMass;
-    }
-
-    private void Update()
-    {
-        // ѕосле финиша переключение управлени€ запрещено.
-        if (finishBraking)
-            return;
-
-        if (Input.GetKeyDown(KeyCode.F1))
-        {
-            useKeyboard = true;
-            Debug.Log("”правление: клавиатура");
-        }
-
-        if (Input.GetKeyDown(KeyCode.F2))
-        {
-            if (inputControllerReader == null)
-            {
-                Debug.LogWarning("InputControllerReader не назначен!");
-            }
-            else
-            {
-                useKeyboard = false;
-                Debug.Log("”правление: Logitech G29");
-            }
-        }
     }
 
     private void FixedUpdate()
@@ -122,8 +95,6 @@ public class CarController : MonoBehaviour
             return;
         }
 
-        // —пециальный режим остановки после финиша.
-        // ¬ этом режиме ввод игрока вообще не считываетс€.
         if (finishBraking)
         {
             UpdateFinishBraking();
@@ -170,7 +141,6 @@ public class CarController : MonoBehaviour
         finishBrakingDuration = Mathf.Max(0.1f, duration);
         finishBrakingElapsed = 0f;
 
-        // —брасываем ранее накопленные команды управлени€.
         throttle = 0f;
         currentThrottle = 0f;
         brake = 0f;
@@ -179,7 +149,9 @@ public class CarController : MonoBehaviour
 
         ApplyTorque(0f);
 
-        Debug.Log("CarController: начата принудительна€ остановка после финиша.");
+        Debug.Log(
+            "CarController: начата принудительна€ остановка после финиша."
+        );
     }
 
     private void UpdateFinishBraking()
@@ -190,7 +162,6 @@ public class CarController : MonoBehaviour
             finishBrakingElapsed / finishBrakingDuration
         );
 
-        // ѕлавно увеличиваем тормозное усилие.
         float currentFinishBrake = Mathf.Lerp(
             0f,
             finishBrakeTorque,
@@ -200,7 +171,6 @@ public class CarController : MonoBehaviour
         ApplyTorque(0f);
         ApplyBrake(currentFinishBrake);
 
-        // ѕостепенно возвращаем передние колЄса пр€мо.
         currentSteeringAngle = Mathf.MoveTowards(
             currentSteeringAngle,
             0f,
@@ -210,7 +180,6 @@ public class CarController : MonoBehaviour
         frontLeftWheel.steerAngle = currentSteeringAngle;
         frontRightWheel.steerAngle = currentSteeringAngle;
 
-        // „ерез заданное врем€ полностью останавливаем машину.
         if (finishBrakingElapsed >= finishBrakingDuration)
         {
             finishBrakingComplete = true;
@@ -221,7 +190,9 @@ public class CarController : MonoBehaviour
             rb.linearVelocity = Vector3.zero;
             rb.angularVelocity = Vector3.zero;
 
-            Debug.Log("CarController: машина полностью остановлена.");
+            Debug.Log(
+                "CarController: машина полностью остановлена."
+            );
         }
     }
 
@@ -229,27 +200,10 @@ public class CarController : MonoBehaviour
 
     private void ReadInput()
     {
-        if (!useKeyboard && inputControllerReader != null)
-        {
-            steering = inputControllerReader.Steering;
-            throttle = inputControllerReader.Throttle;
-            brake = inputControllerReader.Brake;
-            reverse = inputControllerReader.Clutch;
-        }
-        else
-        {
-            steering = Input.GetAxis("Horizontal");
-
-            throttle = Mathf.Clamp01(
-                Input.GetAxis("Vertical")
-            );
-
-            brake = Mathf.Clamp01(
-                -Input.GetAxis("Vertical")
-            );
-
-            reverse = Input.GetKey(KeyCode.Q) ? 1f : 0f;
-        }
+        steering = inputManager.Steering;
+        throttle = inputManager.Throttle;
+        brake = inputManager.Brake;
+        reverse = inputManager.Reverse;
 
         steering = Mathf.Clamp(steering, -1f, 1f);
         throttle = Mathf.Clamp01(throttle);

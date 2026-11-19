@@ -8884,6 +8884,7 @@ GameObject:
   - component: {fileID: 429031780}
   - component: {fileID: 429031779}
   - component: {fileID: 429031778}
+  - component: {fileID: 429031782}
   m_Layer: 3
   m_Name: Main Camera
   m_TagString: MainCamera
@@ -9118,6 +9119,22 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+--- !u!114 &429031782
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 429031776}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f1c799314dc06694aaf909a0990b6f31, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  inputManager: {fileID: 0}
+  telemetryHandler: {fileID: 0}
+  showOnStart: 1
+  distanceFromCamera: 1.5
 --- !u!4 &431264982 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 400002, guid: 0b6fafa63b69b174584365f2641586a4, type: 3}
@@ -29529,6 +29546,7 @@ MonoBehaviour:
   enableGhostMechanic: 0
   ghostRecorder: {fileID: 0}
   ghostPlayback: {fileID: 0}
+  finishBrakeDuration: 2
   mainMenuSceneName: MainMenu
   raceSceneName: RaceScene
   raceStarted: 0
@@ -39390,6 +39408,8 @@ GameObject:
   - component: {fileID: 1684316831}
   - component: {fileID: 1684316832}
   - component: {fileID: 1684316833}
+  - component: {fileID: 1684316835}
+  - component: {fileID: 1684316834}
   m_Layer: 3
   m_Name: Car
   m_TagString: Untagged
@@ -39489,7 +39509,7 @@ MonoBehaviour:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1684316824}
-  m_Enabled: 1
+  m_Enabled: 0
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: 2a98f823557ab284492611b81aefc361, type: 3}
   m_Name: 
@@ -39530,10 +39550,9 @@ MonoBehaviour:
   highSpeedSteeringReduction: 0.5
   frontAntiRoll: 2500
   rearAntiRoll: 2500
-  inputControllerReader: {fileID: 11400000, guid: 8268bb9eff5a1954492cd4817fb37528, type: 2}
-  useKeyboard: 1
   centerOfMass: {x: -1.987, y: -0.5, z: 1.35}
   directionChangeSpeedThreshold: 0.5
+  finishBrakeTorque: 3500
 --- !u!114 &1684316831
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -39569,6 +39588,32 @@ MonoBehaviour:
   m_Enabled: 1
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: b3e1e9f6f92c8674fa74b5cb7019c35d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+--- !u!114 &1684316834
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1684316824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 55fea797f951e6a4d8e749776473d063, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  smoothing: 0.05
+  impactHold: 0.12
+--- !u!114 &1684316835
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1684316824}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b4a3dd3a3a008b044b30fa703fcd818d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
 --- !u!1001 &1684539075
