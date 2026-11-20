@@ -257,7 +257,7 @@ public class CarController : MonoBehaviour
         );
 
         float targetAngle =
-            steering * maxSteeringAngle * steeringFactor;
+            -steering * maxSteeringAngle * steeringFactor;
 
         currentSteeringAngle = Mathf.MoveTowards(
             currentSteeringAngle,
