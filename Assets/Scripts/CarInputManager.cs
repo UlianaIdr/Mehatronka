@@ -1,190 +1,56 @@
-
 using UnityEngine;
-using G29Device = LogitechG29.Runtime.LogitechG29;
 
 public class CarInputManager : MonoBehaviour
 {
-    private enum ControlDevice
-    {
-        Keyboard,
-        LogitechG29,
-        MOZA
-    }
-
-    private ControlDevice selectedDevice = ControlDevice.Keyboard;
-    private G29Device logitechDevice;
-
     public float Steering { get; private set; }
     public float Throttle { get; private set; }
     public float Brake { get; private set; }
     public float Reverse { get; private set; }
 
     public bool MozaConnected { get; private set; }
-    public bool LogitechConnected { get; private set; }
+    public bool KeyboardActive { get; private set; }
 
-    public string SelectedDeviceName
-    {
-        get
-        {
-            switch (selectedDevice)
-            {
-                case ControlDevice.MOZA:
-                    return "MOZA";
-
-                case ControlDevice.LogitechG29:
-                    return "Logitech G29";
-
-                default:
-                    return "Клавиатура";
-            }
-        }
-    }
+    public string ActiveDevice { get; private set; }
 
     private void Update()
     {
-        DetectDevices();
-        ReadSelectedDevice();
-    }
-
-    private void DetectDevices()
-    {
         MozaConnected = MOZA.MozaWheelInput.IsConnected;
-
-        logitechDevice = null;
-        LogitechConnected = false;
-
-        var devices = G29Device.All;
-
-        for (int i = 0; i < devices.Count; i++)
-        {
-            if (devices[i] != null && devices[i].IsConnected)
-            {
-                logitechDevice = devices[i];
-                LogitechConnected = true;
-                break;
-            }
-        }
-
-        ControlDevice previousDevice = selectedDevice;
 
         if (MozaConnected)
         {
-            selectedDevice = ControlDevice.MOZA;
-        }
-        else if (LogitechConnected)
-        {
-            selectedDevice = ControlDevice.LogitechG29;
+            ReadMoza();
         }
         else
         {
-            selectedDevice = ControlDevice.Keyboard;
-        }
-
-        if (previousDevice != selectedDevice)
-        {
-            Debug.Log("Выбрано устройство управления: " + SelectedDeviceName);
-        }
-    }
-
-    private void ReadSelectedDevice()
-    {
-        switch (selectedDevice)
-        {
-            case ControlDevice.MOZA:
-                ReadMoza();
-                break;
-
-            case ControlDevice.LogitechG29:
-                ReadLogitech();
-                break;
-
-            default:
-                ReadKeyboard();
-                break;
+            ReadKeyboard();
         }
     }
 
     private void ReadMoza()
     {
-        Steering = Mathf.Clamp(
-            MOZA.MozaWheelInput.Steering,
-            -1f,
-            1f
-        );
-
-        Throttle = Mathf.Clamp01(
-            MOZA.MozaWheelInput.Throttle
-        );
-
-        Brake = Mathf.Clamp01(
-            MOZA.MozaWheelInput.Brake
-        );
-
-        Reverse = Mathf.Clamp01(
-            MOZA.MozaWheelInput.Clutch
-        );
-    }
-
-    private void ReadLogitech()
-    {
-        if (logitechDevice == null)
-        {
-            ReadKeyboard();
-            return;
-        }
+        KeyboardActive = false;
+        ActiveDevice = "MOZA";
 
         Steering = Mathf.Clamp(
-            logitechDevice.Steering.ReadValue(),
-            -1f,
-            1f
-        );
+            MOZA.MozaWheelInput.Steering, -1f, 1f);
 
         Throttle = Mathf.Clamp01(
-            logitechDevice.Throttle.ReadValue()
-        );
+            MOZA.MozaWheelInput.Throttle);
 
         Brake = Mathf.Clamp01(
-            logitechDevice.Brake.ReadValue()
-        );
+            MOZA.MozaWheelInput.Brake);
 
-        Reverse = Mathf.Clamp01(
-            logitechDevice.Clutch.ReadValue()
-        );
+        Reverse = Brake;
     }
 
     private void ReadKeyboard()
     {
-        Steering = 0f;
+        KeyboardActive = true;
+        ActiveDevice = "Keyboard";
 
-        if (Input.GetKey(KeyCode.A))
-            Steering -= 1f;
-
-        if (Input.GetKey(KeyCode.D))
-            Steering += 1f;
-
+        Steering = Input.GetAxisRaw("Horizontal");
         Throttle = Input.GetKey(KeyCode.W) ? 1f : 0f;
         Brake = Input.GetKey(KeyCode.S) ? 1f : 0f;
-        Reverse = Input.GetKey(KeyCode.Q) ? 1f : 0f;
-    }
-
-    public string GetDebugText()
-    {
-        string mozaStatus = MozaConnected
-            ? "Подключена"
-            : "Не обнаружена (" + MOZA.MozaWheelInput.LastError + ")";
-
-        string logitechStatus = LogitechConnected
-            ? "Подключён"
-            : "Не обнаружен";
-
-        return
-            "УПРАВЛЕНИЕ\n" +
-            "MOZA: " + mozaStatus + "\n" +
-            "Logitech G29: " + logitechStatus + "\n" +
-            "Активное устройство: " + SelectedDeviceName + "\n\n" +
-            "Руль: " + Steering.ToString("F2") + "\n" +
-            "Газ: " + Throttle.ToString("F2") + "\n" +
-            "Тормоз: " + Brake.ToString("F2") + "\n" +
-            "Сцепление / задний ход: " + Reverse.ToString("F2");
+        Reverse = Brake;
     }
 }

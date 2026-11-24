@@ -1,4 +1,3 @@
-
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -25,29 +24,24 @@ public class CarSystemDebugDisplay : MonoBehaviour
             telemetryHandler = FindObjectOfType<MotionTelemetryHandler>();
 
         CreateDisplay();
-
         canvas.enabled = showOnStart;
     }
 
     private void Update()
     {
         if (Input.GetKeyDown(KeyCode.F3))
-        {
             canvas.enabled = !canvas.enabled;
-        }
 
         if (Time.unscaledTime < updateTimer)
             return;
 
         updateTimer = Time.unscaledTime + 0.1f;
-
         UpdateDisplay();
     }
 
     private void CreateDisplay()
     {
         GameObject canvasObject = new GameObject("Car Debug Canvas");
-
         canvasObject.transform.SetParent(transform, false);
 
         canvas = canvasObject.AddComponent<Canvas>();
@@ -55,9 +49,7 @@ public class CarSystemDebugDisplay : MonoBehaviour
         canvas.worldCamera = GetComponent<Camera>();
         canvas.sortingOrder = 100;
 
-        RectTransform canvasRect =
-            canvasObject.GetComponent<RectTransform>();
-
+        RectTransform canvasRect = canvasObject.GetComponent<RectTransform>();
         canvasRect.sizeDelta = new Vector2(1000f, 500f);
 
         canvasObject.transform.localPosition =
@@ -84,8 +76,6 @@ public class CarSystemDebugDisplay : MonoBehaviour
         textObject.transform.SetParent(backgroundObject.transform, false);
 
         debugText = textObject.AddComponent<Text>();
-
-        debugText.font = Resources.GetBuiltinResource<Font>("Arial.ttf");
         debugText.fontSize = 28;
         debugText.color = Color.white;
         debugText.alignment = TextAnchor.UpperLeft;
@@ -108,7 +98,7 @@ public class CarSystemDebugDisplay : MonoBehaviour
             return;
 
         string inputInfo = inputManager != null
-            ? inputManager.GetDebugText()
+            ? GetInputInfo()
             : "Менеджер управления не найден";
 
         string telemetryInfo;
@@ -128,8 +118,19 @@ public class CarSystemDebugDisplay : MonoBehaviour
 
         debugText.text =
             inputInfo +
-            "\n\nПЛАТФОРМА ДВИЖЕНИЯ\n" +
+            "\n\nПЛАТФОРМА ДВИЖЕНИЯ (4DOF)\n" +
             telemetryInfo +
             "\n\nF3 — скрыть / показать панель";
+    }
+
+    private string GetInputInfo()
+    {
+        return
+            "СИСТЕМА УПРАВЛЕНИЯ\n" +
+            "MOZA: " + (inputManager.MozaConnected ? "ПОДКЛЮЧЕНА" : "НЕ ПОДКЛЮЧЕНА") + "\n" +
+            "Активное устройство: " + inputManager.ActiveDevice + "\n" +
+            "Steering: " + inputManager.Steering.ToString("F2") + "\n" +
+            "Throttle: " + inputManager.Throttle.ToString("F2") + "\n" +
+            "Назад / тормоз: " + inputManager.Reverse.ToString("F2");
     }
 }
