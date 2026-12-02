@@ -1,4 +1,3 @@
-
 using _4DOF;
 using UnityEngine;
 
@@ -32,7 +31,6 @@ public class MotionTelemetryHandler : MonoBehaviour
     private void OnEnable()
     {
         body = GetComponent<Rigidbody>();
-
         lastVelocity = body.linearVelocity;
 
         sender.Start();
@@ -51,10 +49,10 @@ public class MotionTelemetryHandler : MonoBehaviour
     {
         float dt = Time.fixedDeltaTime;
 
-        if (dt <= 0f)
+        if (dt <= 0f || body == null)
             return;
 
-        float k = 1f - Mathf.Exp(-dt / smoothing);
+        float k = 1f - Mathf.Exp(-dt / Mathf.Max(0.001f, smoothing));
 
         Vector3 velocity = body.linearVelocity;
 
@@ -70,11 +68,7 @@ public class MotionTelemetryHandler : MonoBehaviour
             k
         );
 
-        float vertical = Mathf.Clamp(
-            rawAcceleration.y,
-            -20f,
-            20f
-        );
+        float vertical = Mathf.Clamp(rawAcceleration.y, -20f, 20f);
 
         if (Mathf.Abs(vertical) >= Mathf.Abs(heave))
         {

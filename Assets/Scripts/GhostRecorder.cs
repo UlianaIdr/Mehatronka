@@ -46,7 +46,7 @@ public class GhostRecorder : MonoBehaviour
 
         CaptureFrame(0f);
 
-        Debug.Log("GhostRecorder: запись заезда началась.");
+        Debug.Log("GhostRecorder: Race recording started.");
     }
 
     private void FixedUpdate()
@@ -70,7 +70,6 @@ public class GhostRecorder : MonoBehaviour
         frames.Add(frame);
     }
 
-
     public GhostRecordingData StopRecording(float finalRaceTime)
     {
         if (!isRecording)
@@ -93,20 +92,19 @@ public class GhostRecorder : MonoBehaviour
         data.frames = frames.ToArray();
 
         Debug.Log(
-            "GhostRecorder: запись завершена. Кадров: " +
+            "GhostRecorder: Recording completed. Frames: " +
             data.frames.Length
         );
 
         return data;
     }
 
-
     public void SaveBestRecording(GhostRecordingData data)
     {
         if (data == null || data.frames == null || data.frames.Length < 2)
         {
             Debug.LogWarning(
-                "GhostRecorder: недостаточно данных для сохранения."
+                "GhostRecorder: Not enough data to save."
             );
 
             return;
@@ -119,14 +117,14 @@ public class GhostRecorder : MonoBehaviour
             File.WriteAllText(SavePath, json);
 
             Debug.Log(
-                "GhostRecorder: лучший заезд сохранён. Время: " +
+                "GhostRecorder: Best race saved. Time: " +
                 data.raceTime
             );
         }
         catch (Exception exception)
         {
             Debug.LogError(
-                "GhostRecorder: ошибка сохранения: " +
+                "GhostRecorder: Save error: " +
                 exception.Message
             );
         }
@@ -152,7 +150,7 @@ public class GhostRecorder : MonoBehaviour
         catch (Exception exception)
         {
             Debug.LogError(
-                "GhostRecorder: ошибка загрузки: " +
+                "GhostRecorder: Load error: " +
                 exception.Message
             );
 
@@ -172,17 +170,17 @@ public class GhostRecorder : MonoBehaviour
             if (File.Exists(SavePath))
             {
                 File.Delete(SavePath);
-                Debug.Log("GhostRecorder: запись призрака удалена.");
+                Debug.Log("GhostRecorder: Ghost recording deleted.");
             }
             else
             {
-                Debug.Log("GhostRecorder: файл записи не найден.");
+                Debug.Log("GhostRecorder: Recording file not found.");
             }
         }
         catch (Exception exception)
         {
             Debug.LogError(
-                "GhostRecorder: ошибка удаления записи: " +
+                "GhostRecorder: Recording deletion error: " +
                 exception.Message
             );
         }

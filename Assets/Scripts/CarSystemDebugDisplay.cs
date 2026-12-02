@@ -1,3 +1,4 @@
+
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -10,59 +11,89 @@ public class CarSystemDebugDisplay : MonoBehaviour
     [Header("Display")]
     [SerializeField] private bool showOnStart = true;
     [SerializeField] private float distanceFromCamera = 1.5f;
+    [SerializeField] private Font displayFont;
 
     private Canvas canvas;
     private Text debugText;
-    private float updateTimer;
 
     private void Start()
     {
         if (inputManager == null)
-            inputManager = FindObjectOfType<CarInputManager>();
+            inputManager = FindFirstObjectByType<CarInputManager>();
 
         if (telemetryHandler == null)
-            telemetryHandler = FindObjectOfType<MotionTelemetryHandler>();
+            telemetryHandler =
+                FindFirstObjectByType<MotionTelemetryHandler>();
 
         CreateDisplay();
+
         canvas.enabled = showOnStart;
+
+        UpdateDisplay();
     }
 
     private void Update()
     {
+        if (canvas == null)
+            return;
+
         if (Input.GetKeyDown(KeyCode.F3))
             canvas.enabled = !canvas.enabled;
 
-        if (Time.unscaledTime < updateTimer)
-            return;
-
-        updateTimer = Time.unscaledTime + 0.1f;
-        UpdateDisplay();
+        if (canvas.enabled)
+            UpdateDisplay();
     }
 
     private void CreateDisplay()
     {
-        GameObject canvasObject = new GameObject("Car Debug Canvas");
+        GameObject canvasObject = new GameObject(
+            "Car Debug Canvas",
+            typeof(RectTransform),
+            typeof(Canvas)
+        );
+
         canvasObject.transform.SetParent(transform, false);
 
-        canvas = canvasObject.AddComponent<Canvas>();
+        canvas = canvasObject.GetComponent<Canvas>();
         canvas.renderMode = RenderMode.WorldSpace;
         canvas.worldCamera = GetComponent<Camera>();
         canvas.sortingOrder = 100;
 
-        RectTransform canvasRect = canvasObject.GetComponent<RectTransform>();
-        canvasRect.sizeDelta = new Vector2(1000f, 500f);
+        CanvasScaler scaler =
+            canvasObject.AddComponent<CanvasScaler>();
+
+        scaler.dynamicPixelsPerUnit = 4f;
+
+        RectTransform canvasRect =
+            canvasObject.GetComponent<RectTransform>();
+
+        canvasRect.sizeDelta = new Vector2(500f, 160f);
 
         canvasObject.transform.localPosition =
             new Vector3(0f, -0.25f, distanceFromCamera);
 
-        canvasObject.transform.localRotation = Quaternion.identity;
-        canvasObject.transform.localScale = Vector3.one * 0.0012f;
+        canvasObject.transform.localRotation =
+            Quaternion.identity;
 
-        GameObject backgroundObject = new GameObject("Background");
-        backgroundObject.transform.SetParent(canvasObject.transform, false);
+        canvasObject.transform.localScale =
+            Vector3.one * 0.0012f;
 
-        Image background = backgroundObject.AddComponent<Image>();
+        GameObject backgroundObject = new GameObject(
+            "Background",
+            typeof(RectTransform),
+            typeof(Image)
+        );
+
+        backgroundObject.transform.SetParent(
+            canvasObject.transform,
+            false
+        );
+
+        Image background =
+            backgroundObject.GetComponent<Image>();
+
         background.color = new Color(0f, 0f, 0f, 0.75f);
+        background.raycastTarget = false;
 
         RectTransform backgroundRect =
             backgroundObject.GetComponent<RectTransform>();
@@ -72,24 +103,40 @@ public class CarSystemDebugDisplay : MonoBehaviour
         backgroundRect.offsetMin = Vector2.zero;
         backgroundRect.offsetMax = Vector2.zero;
 
-        GameObject textObject = new GameObject("Debug Text");
-        textObject.transform.SetParent(backgroundObject.transform, false);
+        GameObject textObject = new GameObject(
+            "Debug Text",
+            typeof(RectTransform),
+            typeof(Text)
+        );
 
-        debugText = textObject.AddComponent<Text>();
+        textObject.transform.SetParent(
+            backgroundObject.transform,
+            false
+        );
+
+        debugText = textObject.GetComponent<Text>();
+
+        if (displayFont == null)
+        {
+            displayFont = Resources.GetBuiltinResource<Font>(
+                "LegacyRuntime.ttf"
+            );
+        }
+
+        debugText.font = displayFont;
         debugText.fontSize = 28;
         debugText.color = Color.white;
-        debugText.alignment = TextAnchor.UpperLeft;
-        debugText.horizontalOverflow = HorizontalWrapMode.Wrap;
-        debugText.verticalOverflow = VerticalWrapMode.Overflow;
+        debugText.alignment = TextAnchor.MiddleLeft;
         debugText.supportRichText = true;
+        debugText.raycastTarget = false;
 
         RectTransform textRect =
             textObject.GetComponent<RectTransform>();
 
         textRect.anchorMin = Vector2.zero;
         textRect.anchorMax = Vector2.one;
-        textRect.offsetMin = new Vector2(25f, 20f);
-        textRect.offsetMax = new Vector2(-25f, -20f);
+        textRect.offsetMin = new Vector2(15f, 10f);
+        textRect.offsetMax = new Vector2(-15f, -10f);
     }
 
     private void UpdateDisplay()
@@ -97,40 +144,52 @@ public class CarSystemDebugDisplay : MonoBehaviour
         if (debugText == null)
             return;
 
-        string inputInfo = inputManager != null
-            ? GetInputInfo()
-            : "Менеджер управления не найден";
+        bool mozaConnected =
+            inputManager != null &&
+            inputManager.MozaConnected;
 
-        string telemetryInfo;
+        bool telemetrySending =
+            telemetryHandler != null &&
+            telemetryHandler.IsSending;
 
-        if (telemetryHandler == null)
+        float steering = inputManager != null
+            ? inputManager.Steering
+            : 0f;
+
+        string mozaStatus = mozaConnected
+            ? "<color=#66FF66>CONNECTED</color>"
+            : "<color=#FF5555>DISCONNECTED</color>";
+
+        string telemetryStatus = telemetrySending
+            ? "<color=#66FF66>SENDING</color>"
+            : "<color=#FF5555>STOPPED</color>";
+
+        string steeringDirection;
+
+        if (!mozaConnected)
         {
-            telemetryInfo = "Отправитель телеметрии не найден";
+            steeringDirection = "N/A";
+        }
+        else if (steering < -0.03f)
+        {
+            steeringDirection =
+                "<color=#FFFF66>LEFT</color>";
+        }
+        else if (steering > 0.03f)
+        {
+            steeringDirection =
+                "<color=#FFFF66>RIGHT</color>";
         }
         else
         {
-            telemetryInfo =
-                "Отправка: " +
-                (telemetryHandler.IsSending ? "ЗАПУЩЕНА" : "ОСТАНОВЛЕНА") +
-                "\n" +
-                telemetryHandler.TelemetryData;
+            steeringDirection =
+                "<color=#66FF66>CENTER</color>";
         }
 
         debugText.text =
-            inputInfo +
-            "\n\nПЛАТФОРМА ДВИЖЕНИЯ (4DOF)\n" +
-            telemetryInfo +
-            "\n\nF3 — скрыть / показать панель";
-    }
-
-    private string GetInputInfo()
-    {
-        return
-            "СИСТЕМА УПРАВЛЕНИЯ\n" +
-            "MOZA: " + (inputManager.MozaConnected ? "ПОДКЛЮЧЕНА" : "НЕ ПОДКЛЮЧЕНА") + "\n" +
-            "Активное устройство: " + inputManager.ActiveDevice + "\n" +
-            "Steering: " + inputManager.Steering.ToString("F2") + "\n" +
-            "Throttle: " + inputManager.Throttle.ToString("F2") + "\n" +
-            "Назад / тормоз: " + inputManager.Reverse.ToString("F2");
+            "MOZA: " + mozaStatus + "\n" +
+            "Steering: " + steeringDirection +
+            " (" + steering.ToString("F3") + ")\n" +
+            "2DOF: " + telemetryStatus;
     }
 }

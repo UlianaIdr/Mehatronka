@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class GhostCarPlayback : MonoBehaviour
@@ -24,7 +23,7 @@ public class GhostCarPlayback : MonoBehaviour
         if (ghostRecorder == null)
         {
             Debug.LogWarning(
-                "GhostCarPlayback: GhostRecorder не назначен!"
+                "GhostCarPlayback: GhostRecorder is not assigned!"
             );
 
             return;
@@ -33,7 +32,7 @@ public class GhostCarPlayback : MonoBehaviour
         if (ghostPrefab == null)
         {
             Debug.LogWarning(
-                "GhostCarPlayback: Ghost Prefab не назначен!"
+                "GhostCarPlayback: Ghost Prefab is not assigned!"
             );
 
             return;
@@ -43,7 +42,7 @@ public class GhostCarPlayback : MonoBehaviour
 
         if (recording == null)
         {
-            Debug.Log("GhostCarPlayback: сохранЄнного призрака пока нет.");
+            Debug.Log("GhostCarPlayback: No saved ghost recording found.");
             return;
         }
 
@@ -65,8 +64,8 @@ public class GhostCarPlayback : MonoBehaviour
         isPlaying = true;
 
         Debug.Log(
-            "GhostCarPlayback: воспроизведение началось. " +
-            "¬рем€ рекорда: " + recording.raceTime
+            "GhostCarPlayback: Playback started. " +
+            "Best race time: " + recording.raceTime
         );
     }
 

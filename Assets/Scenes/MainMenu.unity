@@ -373,6 +373,8 @@ GameObject:
   - component: {fileID: 449517719}
   - component: {fileID: 449517718}
   - component: {fileID: 449517717}
+  - component: {fileID: 449517721}
+  - component: {fileID: 449517722}
   m_Layer: 5
   m_Name: Canvas
   m_TagString: Untagged
@@ -464,6 +466,41 @@ RectTransform:
   m_AnchoredPosition: {x: -2.8, y: 28.7}
   m_SizeDelta: {x: 57.8, y: 60.8}
   m_Pivot: {x: 0.5, y: 0.5}
+--- !u!114 &449517721
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 449517716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 7619f2c26fd43b94aa4a26ece90235b4, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  gameSceneName: MainMenu
+--- !u!114 &449517722
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 449517716}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9fe83349605ee124b8512c6ef8b9fccc, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  buttons:
+  - {fileID: 1740281155}
+  - {fileID: 136217563}
+  upButton: 334
+  downButton: 336
+  startButton: 339
+  backupSubmitButton: 330
+  normalColor: {r: 1, g: 1, b: 1, a: 1}
+  selectedColor: {r: 0.37254903, g: 0.37254903, b: 0.37254903, a: 1}
+  loopSelection: 1
 --- !u!1 &628967915
 GameObject:
   m_ObjectHideFlags: 0
