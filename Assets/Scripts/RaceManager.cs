@@ -33,6 +33,9 @@ public class RaceManager : MonoBehaviour
     [SerializeField] private string mainMenuSceneName = "MainMenu";
     [SerializeField] private string raceSceneName = "RaceScene";
 
+    [Header("Haptics")]
+    [SerializeField] private VestHaptics vestHaptics;
+
     public bool raceStarted = false;
     public bool raceFinished = false;
 
@@ -54,6 +57,9 @@ public class RaceManager : MonoBehaviour
 
         if (ghostPlayback == null)
             ghostPlayback = FindFirstObjectByType<GhostCarPlayback>();
+
+        if (vestHaptics == null && carController != null)
+            vestHaptics = carController.GetComponent<VestHaptics>();
     }
 
     private void Start()
@@ -104,6 +110,9 @@ public class RaceManager : MonoBehaviour
         raceFinished = false;
         raceTime = 0f;
 
+        if (vestHaptics != null)
+            vestHaptics.CancelRace();
+
         SetCarControl(false);
 
         if (ghostPlayback != null)
@@ -149,6 +158,9 @@ public class RaceManager : MonoBehaviour
                 ghostRecorder.BeginRecording();
         }
 
+        if (vestHaptics != null)
+            vestHaptics.BeginRace();
+
         SetCarControl(true);
 
         countdownCoroutine = null;
@@ -162,18 +174,17 @@ public class RaceManager : MonoBehaviour
         raceFinished = true;
         raceStarted = false;
 
-        // Начинаем принудительную остановку машины.
-        // Сам CarController пока остаётся включённым.
+        if (vestHaptics != null)
+            vestHaptics.FinishRace();
+
         if (carController != null)
         {
             carController.StartFinishBraking(finishBrakeDuration);
         }
 
-        // Останавливаем призрака.
         if (ghostPlayback != null)
             ghostPlayback.StopPlayback();
 
-        // Завершаем запись текущего заезда.
         GhostRecordingData currentRecording = null;
 
         if (enableGhostMechanic && ghostRecorder != null)
@@ -181,7 +192,6 @@ public class RaceManager : MonoBehaviour
             currentRecording = ghostRecorder.StopRecording(raceTime);
         }
 
-        // Проверяем лучший результат.
         float bestTime = PlayerPrefs.GetFloat(BestTimeKey, 0f);
 
         bool isNewRecord =
@@ -195,7 +205,6 @@ public class RaceManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
-        // Сохраняем запись при новом рекорде.
         if (enableGhostMechanic &&
             currentRecording != null &&
             ghostRecorder != null)
@@ -206,7 +215,6 @@ public class RaceManager : MonoBehaviour
             }
         }
 
-        // Подготавливаем текст результатов.
         if (resultText != null)
         {
             resultText.text =
@@ -216,8 +224,6 @@ public class RaceManager : MonoBehaviour
                 (isNewRecord ? "\n\nНовый рекорд!" : "");
         }
 
-        // Окно результатов пока не показываем.
-        // Сначала ждём завершения торможения.
         finishCoroutine = StartCoroutine(FinishSequenceRoutine());
     }
 
@@ -225,8 +231,10 @@ public class RaceManager : MonoBehaviour
     {
         yield return new WaitForSeconds(finishBrakeDuration);
 
-        // После остановки окончательно отключаем управление.
         SetCarControl(false);
+
+        if (vestHaptics != null)
+            vestHaptics.CancelRace();
 
         if (gameHUD != null)
             gameHUD.SetActive(false);
@@ -259,16 +267,22 @@ public class RaceManager : MonoBehaviour
                 "Лучший результат: --:--.--";
         }
 
-        Debug.Log("RaceManager: все рекорды сброшены.");
+        Debug.Log("RaceManager: All records have been reset.");
     }
 
     public void ReplayRace()
     {
+        if (vestHaptics != null)
+            vestHaptics.CancelRace();
+
         SceneManager.LoadScene(raceSceneName);
     }
 
     public void ReturnToMainMenu()
     {
+        if (vestHaptics != null)
+            vestHaptics.CancelRace();
+
         SceneManager.LoadScene(mainMenuSceneName);
     }
 
