@@ -119,14 +119,25 @@ public class CarInteriorAnimation : MonoBehaviour
 
         float direction = invertSteering ? -1f : 1f;
 
-        float targetAngle =
-            input * maxSteeringRotation * direction;
-
-        currentSteering = Mathf.Lerp(
-            currentSteering,
-            targetAngle,
-            1f - Mathf.Exp(-steeringSmooth * Time.deltaTime)
-        );
+        if (!enableKeyboardTesting && MOZA.MozaWheelInput.IsConnected)
+        {
+            // The driving axis includes sensitivity and dead zone. Use shaft degrees instead.
+            float angle = MOZA.MozaWheelInput.SteeringAngleDegrees;
+            if (float.IsNaN(angle) || float.IsInfinity(angle) || angle == 0f)
+            {
+                // The SDK reports zero degrees when only the normalized axis is available.
+                float range = MOZA.MozaWheelInput.SteeringRangeDegrees;
+                angle = MOZA.MozaWheelInput.Steering *
+                    (range > 0f ? range * 0.5f : maxSteeringRotation);
+            }
+            currentSteering = angle * direction;
+        }
+        else
+        {
+            currentSteering = Mathf.Lerp(currentSteering,
+                input * maxSteeringRotation * direction,
+                1f - Mathf.Exp(-steeringSmooth * Time.deltaTime));
+        }
 
         steeringWheel.localRotation =
             steeringStartRotation *

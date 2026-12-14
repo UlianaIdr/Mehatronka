@@ -47783,6 +47783,38 @@ PrefabInstance:
       propertyPath: m_ConstrainProportionsScale
       value: 1
       objectReference: {fileID: 0}
+    - target: {fileID: -4084452466104889429, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_Mesh
+      value: 
+      objectReference: {fileID: 4300000, guid: b075721c24d4f994bb4232639e3d8eca, type: 2}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalRotation.w
+      value: 0.98989415
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalRotation.x
+      value: 0.14180832
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalRotation.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalRotation.z
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.x
+      value: 16.305
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.y
+      value: 0
+      objectReference: {fileID: 0}
+    - target: {fileID: -3603846734648359944, guid: 07026c18b10674046948bd89b6785640, type: 3}
+      propertyPath: m_LocalEulerAnglesHint.z
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 919132149155446097, guid: 07026c18b10674046948bd89b6785640, type: 3}
       propertyPath: m_Name
       value: Apex_LHD_v4
@@ -94796,7 +94828,7 @@ MonoBehaviour:
   steeringWheel: {fileID: 1375784123}
   gasPedal: {fileID: 1375784125}
   brakePedal: {fileID: 1375784124}
-  steeringAxis: {x: 1, y: 0, z: 0}
+  steeringAxis: {x: 0, y: 0, z: 1}
   maxSteeringRotation: 450
   invertSteering: 0
   steeringSmooth: 15
@@ -94860,8 +94892,8 @@ MonoBehaviour:
   raceStartClip: {fileID: 8300000, guid: e1bb347924b8db74e87f5aaafd2d4a4b, type: 3}
   raceFinishClip: {fileID: 0}
   accelerationClip: {fileID: 8300000, guid: 8e5215ac486a8824e946bd091da819a1, type: 3}
-  drivingClip: {fileID: 0}
-  collisionClip: {fileID: 0}
+  drivingClip: {fileID: 8300000, guid: 8be9fc0212ab43e2bc04c1ab6214bb7e, type: 3}
+  collisionClip: {fileID: 8300000, guid: 1eda97ba50364c5c9be9e9cded7e96b5, type: 3}
   raceVolume: 0.5
   accelerationVolume: 0.5
   drivingVolume: 0.5

@@ -317,9 +317,40 @@ public class RaceManager : MonoBehaviour
 
         SetCanvasActive(countdownCanvas, false);
         SetCanvasActive(gameHUD, false);
+        PositionFinishCanvas();
         SetCanvasActive(finishPanel, true);
 
         finishCoroutine = null;
+    }
+
+    private void PositionFinishCanvas()
+    {
+        if (finishPanel == null || !finishPanel.TryGetComponent(out Canvas canvas) ||
+            canvas.renderMode != RenderMode.WorldSpace)
+            return;
+
+        Camera view = canvas.worldCamera;
+        if (view == null || !view.isActiveAndEnabled)
+            view = Camera.main;
+        if (view == null)
+            return;
+
+        canvas.worldCamera = view;
+        RectTransform panel = (RectTransform)canvas.transform;
+        const float distance = 0.6f;
+        panel.SetParent(view.transform, false);
+        panel.localRotation = Quaternion.identity;
+        panel.localPosition = Vector3.forward * distance;
+
+        // Fit the whole results panel inside the camera view with a margin.
+        Vector3 corner = view.ViewportToWorldPoint(new Vector3(1f, 1f, distance));
+        Vector3 extent = view.transform.InverseTransformPoint(corner);
+        if (panel.rect.width > 0f && panel.rect.height > 0f)
+        {
+            float scale = 1.6f * Mathf.Min(Mathf.Abs(extent.x) / panel.rect.width,
+                Mathf.Abs(extent.y) / panel.rect.height);
+            panel.localScale = Vector3.one * scale;
+        }
     }
 
     private void UpdateFinishUI(
