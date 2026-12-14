@@ -43,6 +43,9 @@ public class RaceManager : MonoBehaviour
     [Header("Haptics")]
     [SerializeField] private VestHaptics vestHaptics;
 
+    [Header("Audio")]
+    [SerializeField] private RaceAudioController raceAudio;
+
     public bool raceStarted = false;
     public bool raceFinished = false;
 
@@ -58,16 +61,34 @@ public class RaceManager : MonoBehaviour
         Instance = this;
 
         if (carController == null)
-            carController = FindFirstObjectByType<CarController>();
+        {
+            carController =
+                FindFirstObjectByType<CarController>();
+        }
 
         if (ghostRecorder == null && carController != null)
-            ghostRecorder = carController.GetComponent<GhostRecorder>();
+        {
+            ghostRecorder =
+                carController.GetComponent<GhostRecorder>();
+        }
 
         if (ghostPlayback == null)
-            ghostPlayback = FindFirstObjectByType<GhostCarPlayback>();
+        {
+            ghostPlayback =
+                FindFirstObjectByType<GhostCarPlayback>();
+        }
 
         if (vestHaptics == null && carController != null)
-            vestHaptics = carController.GetComponent<VestHaptics>();
+        {
+            vestHaptics =
+                carController.GetComponent<VestHaptics>();
+        }
+
+        if (raceAudio == null && carController != null)
+        {
+            raceAudio =
+                carController.GetComponent<RaceAudioController>();
+        }
     }
 
     private void Start()
@@ -112,9 +133,8 @@ public class RaceManager : MonoBehaviour
         if (countdownCoroutine != null)
             StopCoroutine(countdownCoroutine);
 
-        countdownCoroutine = StartCoroutine(
-            CountdownRoutine()
-        );
+        countdownCoroutine =
+            StartCoroutine(CountdownRoutine());
     }
 
     private IEnumerator CountdownRoutine()
@@ -125,6 +145,10 @@ public class RaceManager : MonoBehaviour
 
         if (vestHaptics != null)
             vestHaptics.CancelRace();
+
+        // Prepare audio for a new race.
+        if (raceAudio != null)
+            raceAudio.PrepareRace();
 
         SetCarControl(false);
 
@@ -145,19 +169,29 @@ public class RaceManager : MonoBehaviour
 
         SetCanvasActive(countdownCanvas, true);
 
+        // Countdown: 3, 2, 1.
         for (int i = countdownDuration; i > 0; i--)
         {
             if (countdownText != null)
                 countdownText.text = i.ToString();
 
+            // Play countdown sound.
+            if (raceAudio != null)
+                raceAudio.PlayCountdown();
+
             yield return new WaitForSeconds(1f);
         }
 
+        // Start the race.
         if (countdownText != null)
             countdownText.text = "бвРав!";
 
         raceTime = 0f;
         raceStarted = true;
+
+        // Play start signal and enable engine sounds.
+        if (raceAudio != null)
+            raceAudio.PlayStart();
 
         SetCanvasActive(gameHUD, true);
 
@@ -175,7 +209,9 @@ public class RaceManager : MonoBehaviour
 
         SetCarControl(true);
 
-        yield return new WaitForSeconds(startMessageDuration);
+        yield return new WaitForSeconds(
+            startMessageDuration
+        );
 
         SetCanvasActive(countdownCanvas, false);
 
@@ -195,9 +231,14 @@ public class RaceManager : MonoBehaviour
         if (timerText != null)
             timerText.text = FormatTime(raceTime);
 
+        // Play finish sound.
+        if (raceAudio != null)
+            raceAudio.PlayFinish();
+
         if (vestHaptics != null)
             vestHaptics.FinishRace();
 
+        // Stop the car smoothly.
         if (carController != null)
         {
             carController.StartFinishBraking(
@@ -216,10 +257,9 @@ public class RaceManager : MonoBehaviour
                 ghostRecorder.StopRecording(raceTime);
         }
 
-        float bestTime = PlayerPrefs.GetFloat(
-            BestTimeKey,
-            0f
-        );
+        // Check the best race time.
+        float bestTime =
+            PlayerPrefs.GetFloat(BestTimeKey, 0f);
 
         bool isNewRecord =
             bestTime <= 0f || raceTime < bestTime;
@@ -236,6 +276,7 @@ public class RaceManager : MonoBehaviour
             PlayerPrefs.Save();
         }
 
+        // Save the best ghost recording.
         if (enableGhostMechanic &&
             currentRecording != null &&
             ghostRecorder != null)
@@ -255,9 +296,8 @@ public class RaceManager : MonoBehaviour
             isNewRecord
         );
 
-        finishCoroutine = StartCoroutine(
-            FinishSequenceRoutine()
-        );
+        finishCoroutine =
+            StartCoroutine(FinishSequenceRoutine());
     }
 
     private IEnumerator FinishSequenceRoutine()
@@ -267,6 +307,10 @@ public class RaceManager : MonoBehaviour
         );
 
         SetCarControl(false);
+
+        // Fade out engine sounds after braking.
+        if (raceAudio != null)
+            raceAudio.StopDriving();
 
         if (vestHaptics != null)
             vestHaptics.CancelRace();
@@ -285,13 +329,17 @@ public class RaceManager : MonoBehaviour
     )
     {
         if (currentTimeText != null)
-            currentTimeText.text = FormatTime(currentTime);
+        {
+            currentTimeText.text =
+                FormatTime(currentTime);
+        }
 
         if (bestTimeText != null)
         {
-            bestTimeText.text = bestTime > 0f
-                ? FormatTime(bestTime)
-                : "--:--.--";
+            bestTimeText.text =
+                bestTime > 0f
+                    ? FormatTime(bestTime)
+                    : "--:--.--";
         }
 
         if (recordText != null)
@@ -306,16 +354,15 @@ public class RaceManager : MonoBehaviour
 
     private void UpdateBestTimeText()
     {
-        float bestTime = PlayerPrefs.GetFloat(
-            BestTimeKey,
-            0f
-        );
+        float bestTime =
+            PlayerPrefs.GetFloat(BestTimeKey, 0f);
 
         if (bestTimeText != null)
         {
-            bestTimeText.text = bestTime > 0f
-                ? FormatTime(bestTime)
-                : "--:--.--";
+            bestTimeText.text =
+                bestTime > 0f
+                    ? FormatTime(bestTime)
+                    : "--:--.--";
         }
     }
 
@@ -343,7 +390,10 @@ public class RaceManager : MonoBehaviour
             ghostRecorder.DeleteBestRecording();
 
         if (currentTimeText != null)
-            currentTimeText.text = FormatTime(raceTime);
+        {
+            currentTimeText.text =
+                FormatTime(raceTime);
+        }
 
         if (bestTimeText != null)
             bestTimeText.text = "--:--.--";
@@ -351,7 +401,9 @@ public class RaceManager : MonoBehaviour
         if (recordText != null)
             recordText.gameObject.SetActive(false);
 
-        Debug.Log("RaceManager: All records have been reset.");
+        Debug.Log(
+            "RaceManager: All records have been reset."
+        );
     }
 
     public void ReplayRace()
@@ -374,9 +426,8 @@ public class RaceManager : MonoBehaviour
     {
         TimeSpan t = TimeSpan.FromSeconds(time);
 
-        return
-            $"{(int)t.TotalMinutes:00}:" +
-            $"{t.Seconds:00}." +
-            $"{t.Milliseconds / 10:00}";
+        return $"{(int)t.TotalMinutes:00}:" +
+               $"{t.Seconds:00}." +
+               $"{t.Milliseconds / 10:00}";
     }
 }

@@ -1,4 +1,3 @@
-
 using UnityEngine;
 
 public class CarInputManager : MonoBehaviour
@@ -37,12 +36,12 @@ public class CarInputManager : MonoBehaviour
 
     [Header("Steering Calibration")]
     [SerializeField] private float calibrationDuration = 1f;
-    [SerializeField] private float steeringLeft = -1f;
-    [SerializeField] private float steeringRight = 1f;
+    [Tooltip("Raw axis change for full steering at sensitivity 1.")]
+    [SerializeField, Min(0.001f)] private float steeringRawRange = 0.5f;
     [SerializeField] private bool invertSteering = false;
 
     [Header("Steering Settings")]
-    [SerializeField] private float steeringDeadZone = 0.025f;
+    [SerializeField] private float steeringDeadZone = 0.005f;
     [SerializeField] private float steeringSmooth = 15f;
     [SerializeField] private float steeringSensitivity = 1f;
 
@@ -84,9 +83,6 @@ public class CarInputManager : MonoBehaviour
 
     private PedalSource previousPedalSource;
 
-    private const string LeftKey = "MozaSteeringLeft";
-    private const string RightKey = "MozaSteeringRight";
-
     private string ThrottleKey =>
         "MozaThrottleEnd_" + pedalSource;
 
@@ -95,14 +91,6 @@ public class CarInputManager : MonoBehaviour
 
     private void Start()
     {
-        steeringLeft = PlayerPrefs.GetFloat(
-            LeftKey, steeringLeft
-        );
-
-        steeringRight = PlayerPrefs.GetFloat(
-            RightKey, steeringRight
-        );
-
         steeringAxisAvailable = CheckAxis(steerAxisName);
 
         previousPedalSource = pedalSource;
@@ -149,6 +137,13 @@ public class CarInputManager : MonoBehaviour
         }
 
         rawSteering = Input.GetAxisRaw(steerAxisName);
+
+        if (float.IsNaN(rawSteering) ||
+            float.IsInfinity(rawSteering))
+        {
+            ResetInput();
+            return;
+        }
 
         if (invertSteering)
             rawSteering = -rawSteering;
@@ -311,32 +306,19 @@ public class CarInputManager : MonoBehaviour
         if (!IsCalibrated)
             return;
 
-        if (Input.GetKeyDown(KeyCode.F6))
+        // F6/F7 measure the raw change from the calibrated center.
+        // Set Steering Raw Range in the Inspector to this magnitude
+        // after leaving Play Mode (with Steering Sensitivity = 1).
+        if (Input.GetKeyDown(KeyCode.F6) ||
+            Input.GetKeyDown(KeyCode.F7))
         {
-            if (rawSteering < steeringCenter - 0.01f)
-            {
-                steeringLeft = rawSteering;
+            float measuredRange =
+                Mathf.Abs(rawSteering - steeringCenter);
 
-                PlayerPrefs.SetFloat(
-                    LeftKey, steeringLeft
-                );
-
-                PlayerPrefs.Save();
-            }
-        }
-
-        if (Input.GetKeyDown(KeyCode.F7))
-        {
-            if (rawSteering > steeringCenter + 0.01f)
-            {
-                steeringRight = rawSteering;
-
-                PlayerPrefs.SetFloat(
-                    RightKey, steeringRight
-                );
-
-                PlayerPrefs.Save();
-            }
+            Debug.Log(
+                "MOZA measured steering range: " +
+                measuredRange.ToString("F4")
+            );
         }
 
         if (Input.GetKeyDown(KeyCode.F8))
@@ -424,40 +406,13 @@ public class CarInputManager : MonoBehaviour
 
     private void UpdateSteering()
     {
-        float leftRange =
-            steeringCenter - steeringLeft;
+        // One symmetric scale for both directions.
+        // The calibrated center is fixed until recalibration.
+        float delta = rawSteering - steeringCenter;
 
-        float rightRange =
-            steeringRight - steeringCenter;
-
-        if (leftRange <= 0.001f ||
-            rightRange <= 0.001f)
-        {
-            Steering = 0f;
-            filteredSteering = 0f;
-            return;
-        }
-
-        float delta =
-            rawSteering - steeringCenter;
-
-        float normalizedSteering;
-
-        if (delta >= 0f)
-        {
-            normalizedSteering =
-                delta / rightRange;
-        }
-        else
-        {
-            normalizedSteering =
-                delta / leftRange;
-        }
-
-        normalizedSteering *= steeringSensitivity;
-
-        normalizedSteering = Mathf.Clamp(
-            normalizedSteering,
+        float normalizedSteering = Mathf.Clamp(
+            delta / Mathf.Max(0.001f, steeringRawRange) *
+            Mathf.Max(0f, steeringSensitivity),
             -1f,
             1f
         );
@@ -494,10 +449,9 @@ public class CarInputManager : MonoBehaviour
             smoothFactor
         );
 
-        if (normalizedSteering == 0f &&
-            Mathf.Abs(filteredSteering) < 0.001f)
+        if (Mathf.Abs(filteredSteering - normalizedSteering) < 0.001f)
         {
-            filteredSteering = 0f;
+            filteredSteering = normalizedSteering;
         }
 
         Steering = Mathf.Clamp(
@@ -615,6 +569,10 @@ public class CarInputManager : MonoBehaviour
             (SDKConnected ? "CONNECTED" : "DISCONNECTED") +
             "\nSteering: " + direction +
             " (" + Steering.ToString("F3") + ")" +
+            "\nRaw steering: " + rawSteering.ToString("F4") +
+            "\nSteering center: " + steeringCenter.ToString("F4") +
+            "\nSteering delta: " +
+            (rawSteering - steeringCenter).ToString("F4") +
             "\nPedal source: " + pedalSource +
             "\nThrottle: " + Throttle.ToString("F3") +
             "\nBrake: " + Brake.ToString("F3");
