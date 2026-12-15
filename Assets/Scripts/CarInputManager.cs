@@ -106,7 +106,8 @@ public class CarInputManager : MonoBehaviour
             ? "MOZA"
             : "MOZA not connected";
 
-        if (!MozaConnected || !steeringAxisAvailable)
+        bool useSdkSteering = SDKConnected;
+        if (!MozaConnected || (!useSdkSteering && !steeringAxisAvailable))
         {
             ResetInput();
             return;
@@ -121,22 +122,23 @@ public class CarInputManager : MonoBehaviour
             LoadPedalSettings();
         }
 
-        bool sdkReconnected =
-            pedalSource == PedalSource.MozaSDK &&
-            SDKConnected &&
-            !previousSDKConnection;
-
-        previousSDKConnection = SDKConnected;
+        // Recenter when switching between SDK and legacy input.
+        bool steeringSourceChanged = useSdkSteering != previousSDKConnection;
+        previousSDKConnection = useSdkSteering;
 
         if (!wasConnected ||
             sourceChanged ||
-            sdkReconnected)
+            steeringSourceChanged)
         {
             wasConnected = true;
             BeginCalibration();
         }
 
-        rawSteering = Input.GetAxisRaw(steerAxisName);
+        // The legacy Horizontal axis discards the first 19% of travel.
+        // Apply only our calibrated dead zone when MOZA is available.
+        rawSteering = useSdkSteering
+            ? MOZA.MozaWheelInput.Steering
+            : Input.GetAxisRaw(steerAxisName);
 
         if (float.IsNaN(rawSteering) ||
             float.IsInfinity(rawSteering))
@@ -548,16 +550,16 @@ public class CarInputManager : MonoBehaviour
 
         if (!MozaConnected)
             direction = "N/A";
-        else if (!steeringAxisAvailable)
+        else if (!SDKConnected && !steeringAxisAvailable)
             direction = "AXIS ERROR";
         else if (pedalSource == PedalSource.MozaSDK &&
                  !SDKConnected)
             direction = "WAITING FOR SDK";
         else if (!IsCalibrated)
             direction = "CALIBRATING";
-        else if (Steering < -0.025f)
+        else if (Steering < -0.001f)
             direction = "LEFT";
-        else if (Steering > 0.025f)
+        else if (Steering > 0.001f)
             direction = "RIGHT";
         else
             direction = "CENTER";
